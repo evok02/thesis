@@ -1,41 +1,33 @@
-\documentclass{imc-inf}
+documentclass{imc-inf}
 
-\title{The title of the thesis goes here}
-\subtitle{Sub-title of the thesis (leave empty if not required)}
-\thesistype{Bachelor Thesis} % or Bachelor Expos\'e
-\author{Elisabeth Musterfrau}
-\supervisor{Dr. Supervisor Musterfrau}
-\copyrightyear{2021}
-\submissiondate{19.04.2021}
-\keywords {Data Analytics, Machine Learning, Useability} % add keywords here 
-
-
+\title{Bare-Metal TinyML for Rotating-Machinery Anomaly Detection}
+\subtitle{Evaluating Classical and Quantized Neural Architectures on an ARM Cortex-M4F Microcontroller}
+\thesistype{Bachelor Thesis} 
+\author{Hlib Tereshchenko}
+\supervisor{Deepak Dhungana}
+\copyrightyear{2027} 
+\submissiondate{09.12.2026}
+\keywords{TinyML, Vibration Anomaly Detection, Predictive Maintenance, Bare-Metal Embedded Systems, ARM Cortex-M4, INT8 Quantization}
 
 % \usepackage{xyz}
 % ... add your own packages here!
 \usepackage{listings}
 \usepackage{subcaption}
-                              
 
 \begin{document}
 \frontmatter\maketitle{}
 
-
 \begin{declarations}\end{declarations}
 
-
-
 \begin{abstract}
-	Abstract paragraphs should be unindented. Abstract text must fit on a single page. Try to present the essence of your work here. 
-	
-	According to Wikipedia\footnote{https://en.wikipedia.org/}, An abstract is a brief summary of a research article, thesis, review, conference proceeding, or any in-depth analysis of a particular subject and is often used to help the reader quickly ascertain the paper's purpose \cite{988366}. When used, an abstract always appears at the beginning of a manuscript or typescript, acting as the point-of-entry for any given academic paper or patent application. Abstracting and indexing services for various academic disciplines are aimed at compiling a body of literature for that particular subject.
-	
-	It is usually not a good practice to include references and footnotes in an abstract. Abstracts must be independent of other works, concise and complete in itself. 
-	
-	It is also possible to write structured abstracts. These are abstracts with distinct, labeled sections (e.g., Introduction, Methods, Results, Discussion), which makes it easier for the reader to navigate easily through the content. 
-	
-\end{abstract}
+Rotating machinery---including electric motors, pumps, fans, and robotic actuators---forms the foundation of industrial automation, building infrastructure, and autonomous systems. Mechanical faults such as bearing wear, shaft misalignment, and rotor unbalance generate distinct vibration signatures well before catastrophic failure occurs. Detecting these anomalies early reduces unplanned downtime, yet streaming continuous, high-frequency accelerometer data to centralized servers incurs prohibitive wireless bandwidth, latency, and energy costs for battery-powered or low-cost retrofit nodes. Tiny Machine Learning (TinyML) addresses this bottleneck by executing anomaly detection directly on resource-constrained microcontrollers.
 
+Deploying vibration monitoring on such hardware raises three practical engineering challenges that this thesis investigates. First, because labeled fault data is rarely available in practice, industrial systems typically rely on unsupervised models trained only on healthy baseline data. It remains necessary to evaluate whether compact neural networks genuinely outperform lightweight classical algorithms in detection accuracy and compute efficiency. Second, mainstream TinyML workflows rely on C++ interpreter runtimes such as TensorFlow Lite for Microcontrollers (TFLM), which consume significant Flash and SRAM before model execution. Moreover, while 8-bit integer (\texttt{INT8}) post-training quantization is widely used to compress models, its actual impact on latency, memory, and energy relative to 32-bit floating-point (\texttt{FP32}) inference must be measured directly on microcontrollers with hardware floating-point support. Third, continuous monitoring requires the microcontroller to acquire sensor data, extract features, and execute inference fast enough to meet real-time deadlines without dropping samples.
+
+To address these questions, this thesis implements and benchmarks a pure-C, bare-metal TinyML pipeline built with \texttt{libopencm3} on an \texttt{STM32F411CEU6} microcontroller (ARM Cortex-M4F, 512~KB Flash, 128~KB SRAM). Two unsupervised anomaly-detection paradigms are trained offline in Python and compared on identical hardware: a classical Isolation Forest and a compact Dense Autoencoder deployed in both \texttt{FP32} and \texttt{INT8} formats using \texttt{emlearn} and \texttt{CMSIS-NN}. Detection performance (ROC-AUC and F1-score) is evaluated on the Case Western Reserve University (CWRU) bearing benchmark and validated on a physical brushless DC (BLDC) motor testbed subjected to controlled rotor unbalance using an SPI accelerometer.
+
+Alongside detection accuracy, on-device profiling quantifies Flash and SRAM memory usage, inference latency, active energy per inference, and the maximum sampling rate achievable in real time across time-domain and Fast Fourier Transform (FFT) features. The resulting trade-off analysis provides embedded engineers with concrete guidelines for selecting algorithms, numerical precision, and signal-processing configurations for low-cost, real-time vibration monitoring.
+\end{abstract}
 
 \begin{acknowledgements}
 This is an \textbf{optional} page. Use your choice of paragraph style for text on this page. Usually, this space is for thanking your supporters and getting emotional about how grateful you are to everyone.  
