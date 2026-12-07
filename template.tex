@@ -13,6 +13,8 @@ documentclass{imc-inf}
 % ... add your own packages here!
 \usepackage{listings}
 \usepackage{subcaption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning}
 
 \begin{document}
 \frontmatter\maketitle{}
@@ -81,17 +83,90 @@ Transitioning vibration anomaly detection onto resource-constrained microcontrol
     \item \textbf{Real-Time Determinism:} Continuous vibration monitoring operates under strict timing deadlines. The microcontroller must acquire accelerometer samples, extract features (such as time-domain statistics or a Fast Fourier Transform, \texttt{FFT}), and complete model inference before the subsequent sample window is filled. Exceeding this time budget results in dropped samples and degraded diagnostic reliability. Establishing the exact maximum sustainable sampling rate of the complete end-to-end pipeline is therefore essential for practical embedded deployment.
 \end{enumerate}
 
-\subsection{Get \LaTeX{}}
-\LaTeX{} is free software under the terms of the \LaTeX{} Project Public License (LPPL). \LaTeX{} is distributed through CTAN servers or comes as part of many easily installable and usable TeX distributions provided by the TeX User Group (TUG) or third parties. Visit \url{https://www.latex-project.org/get/} for further details. Recommended TeX distribution for Windows, Linux and macOS is MiKTeX, see \url{https://miktex.org/}. MiKTeX's integrated package manager installs missing components from the Internet, if required. This allows you to keep your TeX installation as minimal as possible. 
+\section{Thesis Structure}
+\label{sec:thesis_structure}
 
-Additionally, it is recommended that you use an editor, that allow users to define formatting of text before hand through markup-level instructions and once the content is inserted, the document is ready to be exported as a PDF or any other file format. The choice is yours, there are many editors available for free. This template was created using TeXstudio. Visit \url{http://texstudio.sourceforge.net/} for further information. 
+Figure~\ref{fig:system_architecture} illustrates the end-to-end workflow developed in this thesis, from offline model training in Python to bare-metal execution and hardware measurement on the \texttt{STM32F411} microcontroller.
 
-\subsection{Get latest version of this template}
-The sources for this template can be found in Github. Make sure you have the latest version: \url{https://github.com/IMC-UAS-Krems/latex-thesis-templates}. 
+\begin{figure}[htbp]
+    \centering
+    \resizebox{\textwidth}{!}{%
+    \begin{tikzpicture}[
+        node distance=1.1cm,
+        stage/.style={
+            rectangle,
+            rounded corners=3pt,
+            draw=black!75,
+            fill=gray!8,
+            thick,
+            text width=3.4cm,
+            minimum height=2.3cm,
+            align=center,
+            font=\small
+        },
+        arrow/.style={
+            -{Stealth[length=2.8mm, width=2mm]},
+            thick,
+            draw=black!80
+        }
+    ]
 
-\section{Guidelines in eDesktop}
-Also consider all the guidelines that are available on the eDesktop: \url{https://edesktop.fh-krems.ac.at/knowledgebase/guidelines/SitePages/Academic regulations.aspx} 
+    % Stage 1: Offline Training
+    \node[stage] (train) {%
+        \textbf{1. Offline Training}\\[4pt]
+        \footnotesize Python Pipeline\\
+        CWRU \& BLDC Data\\
+        Statistical \& FFT Features\\
+        Model Training
+    };
 
+    % Stage 2: C Export
+    \node[stage, right=of train] (export) {%
+        \textbf{2. Pure-C Export}\\[4pt]
+        \footnotesize Code Generation\\
+        Isolation Forest\\
+        Autoencoder (\texttt{FP32} / \texttt{INT8})\\
+        Static Model Weights
+    };
+
+    % Stage 3: Microcontroller
+    \node[stage, right=of export] (mcu) {%
+        \textbf{3. STM32F411}\\[4pt]
+        \footnotesize Bare-Metal Firmware\\
+        Live Sensor Sampling\\
+        Feature Extraction\\
+        Local Fault Detection
+    };
+
+    % Stage 4: Evaluation
+    \node[stage, right=of mcu] (prof) {%
+        \textbf{4. Profiling}\\[4pt]
+        \footnotesize Hardware Metrics\\
+        Memory Usage\\
+        Execution Speed\\
+        Energy Consumption
+    };
+
+    % Connecting Arrows
+    \draw[arrow] (train) -- (export);
+    \draw[arrow] (export) -- (mcu);
+    \draw[arrow] (mcu) -- (prof);
+
+    \end{tikzpicture}%
+    }
+    \caption{Overview of the end-to-end vibration anomaly-detection workflow, from offline training in Python to real-time execution and profiling on the \texttt{STM32F411}.}
+    \label{fig:system_architecture}
+\end{figure}
+
+The remainder of this thesis is organized into five chapters:
+
+\begin{itemize}
+    \item \textbf{Chapter~\ref{chap:background}} introduces the fundamentals of vibration-based fault detection, unsupervised machine learning, and model compression for microcontrollers, and reviews related work to establish the research gap.
+    \item \textbf{Chapter~\ref{chap:methodology}} describes the CWRU and BLDC evaluation datasets, the signal processing pipelines, the selected model architectures, and the evaluation metrics.
+    \item \textbf{Chapter~\ref{chap:implementation}} details the physical BLDC motor testbed, the bare-metal C firmware on the \texttt{STM32F411}, and the setup used to measure speed and energy consumption.
+    \item \textbf{Chapter~\ref{chap:evaluation}} presents the experimental results for detection accuracy (RQ1), hardware efficiency (RQ2), and real-time sampling limits (RQ3), followed by a discussion of practical trade-offs.
+    \item \textbf{Chapter~\ref{chap:conclusion}} summarizes the key findings by answering RQ1--RQ3 and outlines potential directions for future work.
+\end{itemize}
 
 \chapter{Example Chapter}
 This is only an example of a chapter! Anyways, all thesis should have a problem statement -- not necessarily as a separate chapter though. Only after you know the problem, it will be possible for you to evaluate the results of what you did. If you want to see examples of evaluations, have a look at how graph visualizations are evaluated here \cite{DBLP:journals/access/BurchHWPWH21}. 
