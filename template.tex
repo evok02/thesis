@@ -51,17 +51,35 @@ This is an \textbf{optional} page. Use your choice of paragraph style for text o
 %   MAIN MATTER  %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \mainmatter%
 
-\chapter{Introduction}\label{chap:introduction}
+\chapter{Introduction}
+\label{chap:introduction}
 
+\section{Motivation and Real-World Industrial Context}
+\label{sec:motivation}
 
-First things first! This is not a \LaTeX{} tutorial! This is a simple template for you to get started with your Bachelor Thesis at IMC University of Applied Sciences, Krems. Use this template together with \texttt{imc-inf.cls} file. If you new to \LaTeX{}, here is an excellent starting place for learning the basics: \url{https://www.overleaf.com/learn}.
+Rotating machinery---including electric motors, pumps, fans, and robotic actuators---forms the operational foundation of modern industry and civil infrastructure. Because rolling-element bearings, shafts, and rotors are subjected to continuous mechanical and thermal stress, wear, misalignment, and rotor unbalance inevitably develop over time. Crucially, these incipient defects alter a machine's vibration signature well before catastrophic failure occurs. Detecting such early deviations enables condition-based maintenance, preventing unplanned operational downtime while avoiding the unnecessary replacement of serviceable components under rigid preventive schedules.
 
+The value of continuous vibration monitoring extends well beyond heavy industrial facilities into compact, cost-sensitive, and power-constrained domains:
 
-Thesis usually have some levels of chapters and/or sections to keep its contents organized. \LaTeX{} supports this type of organization and also customization of the sectioning and numbering. This template does not define the structure of the chapters. It merely sets the standards for the cover page, fonts, spacings etc, so that we have a homogeneous layout of all bachelor thesis. Start writing or pasting in your text here. By default, only works cited in the text will be added to the bibliography. 
+\begin{itemize}
+    \item \textbf{HVAC Systems:} Commercial air-handling units, blowers, and circulation pumps incur substantial energy losses when fan unbalance or bearing degradation progresses undetected in enclosed mechanical rooms.
+    \item \textbf{Drones and Robotics:} Lightweight brushless DC (BLDC) motors and compact actuators experience accelerated structural fatigue, elevated current draw, and degraded control stability from even minor rotor unbalance.
+    \item \textbf{Remote Infrastructure:} Off-grid water pumps, agricultural equipment, and distributed ventilation units frequently operate where grid power and reliable, high-bandwidth wireless links are unavailable.
+    \item \textbf{Automotive Systems:} Modern vehicles incorporate numerous auxiliary electric fans, fluid pumps, and actuators governed by low-cost embedded controllers operating under strict memory, cost, and determinism constraints.
+\end{itemize}
 
-\section{Getting started}
+Conventional condition-monitoring architectures transmit raw, high-frequency accelerometer streams over Wi-Fi, cellular networks, or wired fieldbuses to centralized servers for analysis. For low-cost retrofit sensors and battery-powered nodes, this centralized paradigm is impractical: continuous wireless transmission consumes significantly more energy than local computation and introduces a hard dependency on network availability. \textbf{Tiny Machine Learning (TinyML)} addresses this limitation by executing fault detection directly on the sensor node, processing vibration data locally and transmitting only concise status alerts when an anomaly is identified.
 
-Never stop experimenting. Some of the \textbf{greatest} discoveries in \underline{science} were made by \textbf{\textit{accident}}.
+\section{Problem Statement}
+\label{sec:problem_statement}
+
+Transitioning vibration anomaly detection onto resource-constrained microcontrollers resolves the wireless communication bottleneck, but introduces three interdependent engineering challenges that are seldom evaluated jointly on physical hardware:
+
+\begin{enumerate}
+    \item \textbf{Unsupervised Model Selection:} Operational machinery spends the vast majority of its service life in a healthy state, making the collection of comprehensive, labeled fault datasets impractical. Deployed monitors must therefore learn solely from normal baseline data and flag anomalous deviations. Although compact neural architectures such as a \textbf{Dense Autoencoder} are widely adopted in TinyML literature, it remains uncertain whether their additional computational complexity provides a meaningful advantage over lightweight classical algorithms, such as an \textbf{Isolation Forest}, on constrained hardware.
+    \item \textbf{Runtime Overhead and Numerical Precision:} Standard TinyML workflows frequently depend on general-purpose C++ interpreter frameworks that occupy tens of kilobytes of Flash and SRAM prior to model execution. Furthermore, 8-bit integer (\texttt{INT8}) quantization is routinely applied by default to reduce memory and latency. However, mid-range microcontrollers equipped with a hardware Floating-Point Unit (FPU) execute 32-bit floating-point (\texttt{FP32}) arithmetic natively. Without direct bare-metal profiling on the target chip, the actual latency, energy, and accuracy trade-offs between \texttt{INT8} and \texttt{FP32} execution remain insufficiently quantified.
+    \item \textbf{Real-Time Determinism:} Continuous vibration monitoring operates under strict timing deadlines. The microcontroller must acquire accelerometer samples, extract features (such as time-domain statistics or a Fast Fourier Transform, \texttt{FFT}), and complete model inference before the subsequent sample window is filled. Exceeding this time budget results in dropped samples and degraded diagnostic reliability. Establishing the exact maximum sustainable sampling rate of the complete end-to-end pipeline is therefore essential for practical embedded deployment.
+\end{enumerate}
 
 \subsection{Get \LaTeX{}}
 \LaTeX{} is free software under the terms of the \LaTeX{} Project Public License (LPPL). \LaTeX{} is distributed through CTAN servers or comes as part of many easily installable and usable TeX distributions provided by the TeX User Group (TUG) or third parties. Visit \url{https://www.latex-project.org/get/} for further details. Recommended TeX distribution for Windows, Linux and macOS is MiKTeX, see \url{https://miktex.org/}. MiKTeX's integrated package manager installs missing components from the Internet, if required. This allows you to keep your TeX installation as minimal as possible. 
