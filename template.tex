@@ -1,4 +1,4 @@
-documentclass{imc-inf}
+\documentclass{imc-inf}
 
 \title{Bare-Metal TinyML for Rotating-Machinery Anomaly Detection}
 \subtitle{Evaluating Classical and Quantized Neural Architectures on an ARM Cortex-M4F Microcontroller}
@@ -22,13 +22,7 @@ documentclass{imc-inf}
 \begin{declarations}\end{declarations}
 
 \begin{abstract}
-Rotating machinery---including electric motors, pumps, fans, and robotic actuators---forms the foundation of industrial automation, building infrastructure, and autonomous systems. Mechanical faults such as bearing wear, shaft misalignment, and rotor unbalance generate distinct vibration signatures well before catastrophic failure occurs. Detecting these anomalies early reduces unplanned downtime, yet streaming continuous, high-frequency accelerometer data to centralized servers incurs prohibitive wireless bandwidth, latency, and energy costs for battery-powered or low-cost retrofit nodes. Tiny Machine Learning (TinyML) addresses this bottleneck by executing anomaly detection directly on resource-constrained microcontrollers.
-
-Deploying vibration monitoring on such hardware raises three practical engineering challenges that this thesis investigates. First, because labeled fault data is rarely available in practice, industrial systems typically rely on unsupervised models trained only on healthy baseline data. It remains necessary to evaluate whether compact neural networks genuinely outperform lightweight classical algorithms in detection accuracy and compute efficiency. Second, mainstream TinyML workflows rely on C++ interpreter runtimes such as TensorFlow Lite for Microcontrollers (TFLM), which consume significant Flash and SRAM before model execution. Moreover, while 8-bit integer (\texttt{INT8}) post-training quantization is widely used to compress models, its actual impact on latency, memory, and energy relative to 32-bit floating-point (\texttt{FP32}) inference must be measured directly on microcontrollers with hardware floating-point support. Third, continuous monitoring requires the microcontroller to acquire sensor data, extract features, and execute inference fast enough to meet real-time deadlines without dropping samples.
-
-To address these questions, this thesis implements and benchmarks a pure-C, bare-metal TinyML pipeline built with \texttt{libopencm3} on an \texttt{STM32F411CEU6} microcontroller (ARM Cortex-M4F, 512~KB Flash, 128~KB SRAM). Two unsupervised anomaly-detection paradigms are trained offline in Python and compared on identical hardware: a classical Isolation Forest and a compact Dense Autoencoder deployed in both \texttt{FP32} and \texttt{INT8} formats using \texttt{emlearn} and \texttt{CMSIS-NN}. Detection performance (ROC-AUC and F1-score) is evaluated on the Case Western Reserve University (CWRU) bearing benchmark and validated on a physical brushless DC (BLDC) motor testbed subjected to controlled rotor unbalance using an SPI accelerometer.
-
-Alongside detection accuracy, on-device profiling quantifies Flash and SRAM memory usage, inference latency, active energy per inference, and the maximum sampling rate achievable in real time across time-domain and Fast Fourier Transform (FFT) features. The resulting trade-off analysis provides embedded engineers with concrete guidelines for selecting algorithms, numerical precision, and signal-processing configurations for low-cost, real-time vibration monitoring.
+Performing mechanical fault detection directly on low-cost microcontrollers eliminates the energy and bandwidth overhead associated with streaming raw vibration data to external servers. However, conventional embedded machine learning frameworks often impose substantial memory footprints on resource-constrained devices, leaving the practical limits of lightweight, bare-metal implementations underexplored. This thesis designs and evaluates a self-contained, pure-C vibration monitoring pipeline on an \texttt{STM32F411} microcontroller without relying on heavy software runtimes. Trained exclusively on healthy operational data, the system compares a classical Isolation Forest against a compact Dense Autoencoder---in both 32-bit floating-point (\texttt{FP32}) and 8-bit integer (\texttt{INT8}) formats---using Fast Fourier Transform (FFT) spectral features. Detection performance is validated on the public Case Western Reserve University (CWRU) bearing dataset as well as a physical brushless DC (BLDC) motor testbed with induced rotor unbalance. By profiling memory consumption, execution latency, active energy, and maximum sustainable sampling rates directly on hardware, this work establishes practical guidelines for deploying reliable real-time anomaly detection on embedded devices.
 \end{abstract}
 
 \begin{acknowledgements}
@@ -39,16 +33,13 @@ This is an \textbf{optional} page. Use your choice of paragraph style for text o
 \tableofcontents%
 \clearpage
 
-
 \addtoToC{List of Tables}%
 \listoftables
 \clearpage
 
-
 \addtoToC{List of Figures}%
 \listoffigures
 \clearpage
-
 
 %   MAIN MATTER  %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \mainmatter%
@@ -80,252 +71,109 @@ Transitioning vibration anomaly detection onto resource-constrained microcontrol
 \begin{enumerate}
     \item \textbf{Unsupervised Model Selection:} Operational machinery spends the vast majority of its service life in a healthy state, making the collection of comprehensive, labeled fault datasets impractical. Deployed monitors must therefore learn solely from normal baseline data and flag anomalous deviations. Although compact neural architectures such as a \textbf{Dense Autoencoder} are widely adopted in TinyML literature, it remains uncertain whether their additional computational complexity provides a meaningful advantage over lightweight classical algorithms, such as an \textbf{Isolation Forest}, on constrained hardware.
     \item \textbf{Runtime Overhead and Numerical Precision:} Standard TinyML workflows frequently depend on general-purpose C++ interpreter frameworks that occupy tens of kilobytes of Flash and SRAM prior to model execution. Furthermore, 8-bit integer (\texttt{INT8}) quantization is routinely applied by default to reduce memory and latency. However, mid-range microcontrollers equipped with a hardware Floating-Point Unit (FPU) execute 32-bit floating-point (\texttt{FP32}) arithmetic natively. Without direct bare-metal profiling on the target chip, the actual latency, energy, and accuracy trade-offs between \texttt{INT8} and \texttt{FP32} execution remain insufficiently quantified.
-    \item \textbf{Real-Time Determinism:} Continuous vibration monitoring operates under strict timing deadlines. The microcontroller must acquire accelerometer samples, extract features (such as time-domain statistics or a Fast Fourier Transform, \texttt{FFT}), and complete model inference before the subsequent sample window is filled. Exceeding this time budget results in dropped samples and degraded diagnostic reliability. Establishing the exact maximum sustainable sampling rate of the complete end-to-end pipeline is therefore essential for practical embedded deployment.
+    \item \textbf{Real-Time Determinism:} Continuous vibration monitoring operates under strict timing deadlines. The microcontroller must acquire accelerometer samples, compute the Fast Fourier Transform (\texttt{FFT}) spectrum, and complete model inference before the subsequent sample window is filled. Exceeding this time budget results in dropped samples and degraded diagnostic reliability. Establishing the exact maximum sustainable sampling rate of the complete end-to-end pipeline is therefore essential for practical embedded deployment.
 \end{enumerate}
+
+\section{Research Questions and Goals}
+\label{sec:research_questions}
+
+This thesis addresses these gaps by designing and profiling a bare-metal, pure-C anomaly-detection pipeline on an \texttt{STM32F411CEU6} microcontroller (ARM Cortex-M4F, 512~KB Flash, 128~KB SRAM). The investigation is guided by three research questions:
+
+\begin{description}
+    \item[RQ1 (Detection Quality):] \emph{How do an unsupervised Isolation Forest and a Dense Autoencoder (\texttt{FP32} and \texttt{INT8}) compare in ROC-AUC and F1-score across a public bearing benchmark and a physical BLDC motor testbed?}
+    \item[RQ2 (Hardware Efficiency):] \emph{What are the exact Flash, SRAM, clock-cycle latency, and active energy trade-offs of running these models in bare-metal C (\texttt{libopencm3}, \texttt{emlearn}, \texttt{CMSIS-NN}) on an FPU-equipped Cortex-M4F?}
+    \item[RQ3 (Real-Time Ceiling):] \emph{What maximum continuous sampling rate can the end-to-end FFT and inference pipeline sustain without dropping samples across the three evaluated models?}
+\end{description}
+
+To answer RQ1--RQ3, this work pursues four concrete goals:
+
+\begin{description}
+    \item[G1:] Build a reproducible Python pipeline for FFT feature extraction, unsupervised training, and pure-C model export.
+    \item[G2:] Implement deterministic, firmware supporting SPI acquisition, FFT processing, and swappable inference backends.
+    \item[G3:] Validate detection accuracy on both the CWRU bearing dataset~\cite{smith2015rolling} and a physical BLDC motor rig with induced rotor unbalance.
+    \item[G4:] Profile memory, latency, energy, and maximum sampling rates to establish practical model-selection guidelines.
+\end{description}
+
+\section{Scope and Delimitations}
+\label{sec:scope}
+
+To maintain a focused, reproducible, and empirically rigorous Bachelor's thesis within practical hardware and time constraints, the boundaries of this investigation are explicitly defined in Table~\ref{tab:scope}.
+
 
 \section{Thesis Structure}
 \label{sec:thesis_structure}
 
 Figure~\ref{fig:system_architecture} illustrates the end-to-end workflow developed in this thesis, from offline model training in Python to bare-metal execution and hardware measurement on the \texttt{STM32F411} microcontroller.
 
-\begin{figure}[htbp]
-    \centering
-    \resizebox{\textwidth}{!}{%
-    \begin{tikzpicture}[
-        node distance=1.1cm,
-        stage/.style={
-            rectangle,
-            rounded corners=3pt,
-            draw=black!75,
-            fill=gray!8,
-            thick,
-            text width=3.4cm,
-            minimum height=2.3cm,
-            align=center,
-            font=\small
-        },
-        arrow/.style={
-            -{Stealth[length=2.8mm, width=2mm]},
-            thick,
-            draw=black!80
-        }
-    ]
-
-    % Stage 1: Offline Training
-    \node[stage] (train) {%
-        \textbf{1. Offline Training}\\[4pt]
-        \footnotesize Python Pipeline\\
-        CWRU \& BLDC Data\\
-        Statistical \& FFT Features\\
-        Model Training
-    };
-
-    % Stage 2: C Export
-    \node[stage, right=of train] (export) {%
-        \textbf{2. Pure-C Export}\\[4pt]
-        \footnotesize Code Generation\\
-        Isolation Forest\\
-        Autoencoder (\texttt{FP32} / \texttt{INT8})\\
-        Static Model Weights
-    };
-
-    % Stage 3: Microcontroller
-    \node[stage, right=of export] (mcu) {%
-        \textbf{3. STM32F411}\\[4pt]
-        \footnotesize Bare-Metal Firmware\\
-        Live Sensor Sampling\\
-        Feature Extraction\\
-        Local Fault Detection
-    };
-
-    % Stage 4: Evaluation
-    \node[stage, right=of mcu] (prof) {%
-        \textbf{4. Profiling}\\[4pt]
-        \footnotesize Hardware Metrics\\
-        Memory Usage\\
-        Execution Speed\\
-        Energy Consumption
-    };
-
-    % Connecting Arrows
-    \draw[arrow] (train) -- (export);
-    \draw[arrow] (export) -- (mcu);
-    \draw[arrow] (mcu) -- (prof);
-
-    \end{tikzpicture}%
-    }
-    \caption{Overview of the end-to-end vibration anomaly-detection workflow, from offline training in Python to real-time execution and profiling on the \texttt{STM32F411}.}
-    \label{fig:system_architecture}
-\end{figure}
-
 The remainder of this thesis is organized into five chapters:
 
 \begin{itemize}
     \item \textbf{Chapter~\ref{chap:background}} introduces the fundamentals of vibration-based fault detection, unsupervised machine learning, and model compression for microcontrollers, and reviews related work to establish the research gap.
-    \item \textbf{Chapter~\ref{chap:methodology}} describes the CWRU and BLDC evaluation datasets, the signal processing pipelines, the selected model architectures, and the evaluation metrics.
+    \item \textbf{Chapter~\ref{chap:methodology}} describes the CWRU and BLDC evaluation datasets, the signal processing pipeline, the selected model architectures, and the evaluation metrics.
     \item \textbf{Chapter~\ref{chap:implementation}} details the physical BLDC motor testbed, the bare-metal C firmware on the \texttt{STM32F411}, and the setup used to measure speed and energy consumption.
     \item \textbf{Chapter~\ref{chap:evaluation}} presents the experimental results for detection accuracy (RQ1), hardware efficiency (RQ2), and real-time sampling limits (RQ3), followed by a discussion of practical trade-offs.
     \item \textbf{Chapter~\ref{chap:conclusion}} summarizes the key findings by answering RQ1--RQ3 and outlines potential directions for future work.
 \end{itemize}
 
-\chapter{Example Chapter}
-This is only an example of a chapter! Anyways, all thesis should have a problem statement -- not necessarily as a separate chapter though. Only after you know the problem, it will be possible for you to evaluate the results of what you did. If you want to see examples of evaluations, have a look at how graph visualizations are evaluated here \cite{DBLP:journals/access/BurchHWPWH21}. 
-
-\section{Code and syntax highlighting}
-
-You may sometimes want to add code snippets to your thesis. You can do so by using \texttt{lstlisting}. Use this with care, as code should not be extensively presented in the thesis. Here is an example. 
-
-\begin{lstlisting}[language=Python]
-def addition ():
-    print("I am adding numbers here!")
-    n = float(input("Enter the number: "))
-    t = 0 // Total number enter
-    ans = 0
-    while n != 0:
-        ans = ans + n
-        t+=1
-        n = float(input("Enter another number (0 to end): "))
-    return [ans,t]
-\end{lstlisting}
-
-\section{Labels and References}
-See \autoref{chap:introduction} for interesting stuff and see a cool logo in \autoref{fig:logo}. If you are still not convinced, try adding a footnote\footnote{did you like it?}. Its easy to add citations, just use a bibtex file to list your references and cite them here like this~\cite{988366}. If you want to read a cool paper~\cite{DBLP:conf/euromicro/DhunganaHW20}, just contact the author of the paper. Haha, that was funny! 
-
-
-
-
-\section{Mathematical Equations and Expressions}
-Basic equations in  \LaTeX{} can be easily "programmed". Fermat's Last Theorem (sometimes called Fermat's conjecture, especially in older texts) states that no three positive integers a, b, and c satisfy the equation \[ a^n + b^n = c^n \] for any integer value of $n$ greater than $2$. The cases $n = 1$ and  $n = 1$  have been known since antiquity to have infinitely many solutions. And because its so much fun, here is an integral for you - thank me later!  
-
-\[ \int\limits_0^1 x^2 + y^2 \ dx \]
-
-Do you want a more complex formula, I have no idea what it means, but it looks pretty. 
-
-\[\oint_{i=1}^n \sum_{i=1}^{\infty} \frac{1}{n^s} 
-= \prod_p \frac{1}{1 - p^{-s}} \]
-
-
-\section{Enumerations and Descriptions}
-Here is a simple list: 
-\begin{enumerate}
-	\item The labels consists of sequential numbers.
-	\item The numbers starts at 1 with every call to the enumerate environment.
-\end{enumerate}
-
-Here is another list: 
-
-\begin{enumerate}
-	\item The labels consists of sequential numbers.
-	\begin{itemize}
-		\item The individual entries are indicated with a black dot, a so-called bullet.
-		\item The text in the entries may be of any length.
-	\end{itemize}
-	\item The numbers starts at 1 with every call to the enumerate environment.
-\end{enumerate}
-
-Maybe such descriptions are also useful. These look neat to me. What do you think? Oh, I forgot, this document is not a tutorial. 
-\begin{description}
-	\item[Short] This is a shorter item label, and some text that talks
-	about it. The text is wrapped into a paragraph, with successive
-	lines indented.
-	\item[Rather longer label] This is a longer item label.  As you can
-	see, the text is not started a specified distance in -- unlike
-	with other lists -- but is spaced a fixed distance from the end
-	of the label.
-\end{description}
-
-
-
-\section{Adding images}
-Adding a simple image is easy. Adding complex images is also easy. What is a complex image anyway? 
-\begin{figure}[h]
-	\centering
-	\includegraphics[width=1.0\textwidth]{imclogo.png}
-	\caption{Old IMC Logo}
-	\label{fig:logo}
-\end{figure}
-
-
-
-
-
-\begin{figure}[ht]
-	\begin{subfigure}{.5\textwidth}
-		\centering
-		% include first image
-		\includegraphics[width=.8\linewidth]{imc_logo_print.jpg}  
-		\caption{New Logo since 2023}
-		\label{fig:sub-first}
-	\end{subfigure}
-	\begin{subfigure}{.5\textwidth}
-		\centering
-		% include second image
-		\includegraphics[width=.8\linewidth]{imc_logo_print.jpg}  
-		\caption{New IMC Logo since 2023}
-		\label{fig:sub-second}
-	\end{subfigure}
-	\caption{Including sub images! }
-	\label{fig:fig}
-\end{figure}
-\section{Colors}
-\begin{enumerate}
-\item \textcolor{imcblue}{IMC Blue}  
-    \begin{verbatim}
-        \textcolor{imcblue}
-    \end{verbatim}
-\item \textcolor{imctech}{IMC Color for Science and Technology}
-    \begin{verbatim}
-        \textcolor{imctech}
-    \end{verbatim}
-\item \textcolor{imcgray}{IMC Corporate Color}
-\begin{verbatim}
-        \textcolor{imcgray}
-    \end{verbatim}
-\item \textcolor{imcorange}{IMC Corporate Color 2}
-\begin{verbatim}
-        \textcolor{imcorange}
-    \end{verbatim}
-\end{enumerate}
-
-\section {Just a poem by Emily Dickinson}
-
-I'm nobody! Who are you?
-
-Are you nobody, too?
-
-Then there's a pair of us — don't tell!
-
-They'd banish us, you know.
-
-How dreary to be somebody!
-
-How public, like a frog
-
-To tell your name the livelong day
-
-To an admiring bog!
-
-\section{Tables}
-
-\begin{table}[ht]
-\begin{tabular}{ |p{3cm}||p{3cm}|p{3cm}|p{3cm}|  }
-	\hline
-	\multicolumn{4}{|c|}{Country List} \\
-	\hline
-	Country Name     or Area Name& ISO ALPHA 2 Code &ISO ALPHA 3 Code&ISO numeric Code\\
-	\hline
-	Afghanistan   & AF    &AFG&   004\\
-	Aland Islands&   AX  & ALA   &248\\
-	Albania &AL & ALB&  008\\
-	Algeria    &DZ & DZA&  012\\
-	American Samoa&   AS  & ASM&016\\
-	Andorra& AD  & AND   &020\\
-	Angola& AO  & AGO&024\\
-	\hline
-\end{tabular}
-\caption{\label{tab:table-name}Example table}
+\begin{table}[htbp]
+    \centering
+    \caption{Scope and delimitations of this thesis.}
+    \label{tab:scope}
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{p{0.46\textwidth} p{0.46\textwidth}}
+        \hline
+        \textbf{In Scope} & \textbf{Out of Scope} \\
+        \hline
+        Unsupervised binary anomaly detection trained exclusively on healthy baseline data using FFT features. & Supervised multi-class fault classification and Remaining Useful Life (RUL) estimation. \\
+        Bare-metal, pure-C firmware (\texttt{libopencm3}, \texttt{CMSIS-DSP}, \texttt{CMSIS-NN}, \texttt{emlearn}) with static memory allocation. & Real-Time Operating Systems (e.g., FreeRTOS), C++ interpreter runtimes (TFLM), and dynamic memory allocation (\texttt{malloc}). \\
+        Single-board hardware profiling on \texttt{STM32F411CEU6} using internal \texttt{DWT} cycle counters, GPIO timing, and steady-state current measurement. & Audited multi-board leaderboard rigs (e.g., EEMBC EnergyRunner~\cite{banbury2021mlperf}) and specialized laboratory power analyzers. \\
+        Independent model weights trained per machine (CWRU dataset~\cite{smith2015rolling} and physical BLDC testbed) using a shared pipeline architecture. & Cross-machine transfer learning or zero-shot generalization between physically dissimilar rotating systems. \\
+        Offline model training in Python with static on-device inference. & On-device training, federated learning, or continuous online weight updates. \\
+        \hline
+    \end{tabular}
 \end{table}
 
+% ==============================================================================
+\chapter{Background and Related Work}
+\label{chap:background}
+
+\section{Vibration-Based Predictive Maintenance and Benchmarks}
+\label{sec:bg_vibration}
+
+Mechanical faults in rotating machinery---such as rolling-element bearing wear, shaft misalignment, and rotor unbalance---generate periodic mechanical impacts and structural vibrations long before catastrophic failure occurs. In classical vibration diagnostics, engineers extract fault signatures using signal processing techniques such as the Fast Fourier Transform (FFT) and envelope spectrum analysis~\cite{smith2015rolling}. For rolling-element bearings, localized defects on the outer race, inner race, or rolling elements produce repetitive impulse trains at characteristic fault frequencies determined by bearing geometry and shaft speed~\cite{smith2015rolling}. However, relying solely on analytical fault frequencies requires exact prior knowledge of machine dimensions, operating speeds, and manual threshold tuning, which limits scalability across diverse low-cost motors.
+
+To evaluate data-driven fault detection methods consistently, the predictive maintenance community relies on standardized benchmark datasets. The Case Western Reserve University (CWRU) bearing dataset remains the most widely cited reference for vibration-based diagnostics. In their comprehensive benchmark study, Smith and Randall~\cite{smith2015rolling} analyzed the CWRU recordings across multiple motor loads and sensor placements, establishing baseline diagnostic difficulty and documenting known data anomalies to ensure reproducible evaluation. More recent work has explored deploying lightweight neural architectures directly within wireless vibration sensor networks for rotating machinery fault diagnosis~\cite{huang2024edge}.
+
+On the embedded deployment side, evaluating a model solely on offline classification accuracy is insufficient. The MLPerf Tiny benchmark~\cite{banbury2021mlperf} addresses this gap by defining standardized rules for microcontroller-class machine learning, including an industrial anomaly-detection task. Crucially, MLPerf Tiny adopts the parameterless Area Under the Receiver Operating Characteristic Curve (ROC-AUC) as its primary quality metric, avoiding arbitrary alarm thresholds, while pairing detection quality with strict latency and energy-per-inference measurements~\cite{banbury2021mlperf}.
+
+\section{Classical vs. Neural TinyML for Anomaly Detection}
+\label{sec:bg_models}
+
+Because industrial machines spend the vast majority of their service life in healthy operation, practical embedded monitors favor \emph{unsupervised} anomaly detection trained exclusively on normal baseline data. Within the TinyML domain, two primary modeling paradigms compete for deployment on resource-constrained microcontrollers: classical tree-based ensembles and compact neural networks.
+
+Among classical approaches, the \textbf{Isolation Forest}~\cite{liu2008isolation} is particularly well suited to embedded hardware. Rather than profiling normal data density, it isolates anomalies by recursively partitioning the feature space with random decision trees; anomalous points require fewer splits to isolate, resulting in shorter average path lengths~\cite{liu2008isolation}. Because inference consists purely of scalar threshold comparisons and array indexing, Isolation Forests require no floating-point matrix multiplications. Recognizing their low computational cost, Barbariol and Susto~\cite{barbariol2021tiwsiforest} adapted Isolation Forests specifically for TinyML and weakly supervised industrial scenarios, demonstrating that tree-based ensembles can achieve strong detection performance under tight memory budgets.
+
+In contrast, deep learning approaches for unsupervised vibration monitoring predominantly rely on \textbf{Dense Autoencoders}. An autoencoder compresses an input feature vector (such as an FFT magnitude spectrum) into a low-dimensional latent bottleneck and attempts to reconstruct the original input. Trained only on healthy vibration data, the network yields low reconstruction error on normal inputs and elevated Mean Squared Error (MSE) or Mean Absolute Error (MAE) when encountering unfamiliar fault patterns. Recent embedded deployments confirm that unsupervised TinyML pipelines can operate reliably in harsh industrial environments~\cite{antonini2023adaptable} and meet real-time anomaly-detection requirements on edge hardware~\cite{benmachiche2025realtime}.
+
+\section{TinyML Frameworks and Quantization on ARM Cortex-M4}
+\label{sec:bg_frameworks}
+
+Deploying trained models onto sub-megabyte microcontrollers requires bridging high-level Python training environments with deterministic embedded C/C++ firmware. The most widely adopted deployment runtime is \textbf{TensorFlow Lite for Microcontrollers (TFLM)}~\cite{david2021tflm}, an interpreter-based C++ framework designed for portability across bare-metal targets. While TFLM simplifies deployment, its interpreter layer and C++ runtime introduce tens of kilobytes of static Flash and SRAM overhead before any model weights are loaded. Similarly, recent embedded systems evaluations highlight the measurable memory and scalability overhead introduced by Real-Time Operating Systems compared to bare-metal execution on ARM Cortex-M targets~\cite{okutan2026memory}. For ultra-lean applications, bypassing general-purpose interpreters in favor of direct C code generation and vendor-optimized math kernels---such as Arm's \textbf{CMSIS-NN} library~\cite{lai2018cmsis}---substantially reduces memory footprint and execution latency~\cite{lin2020mcunet}.
+
+A central optimization in TinyML is \textbf{Post-Training Quantization (PTQ)}, which maps 32-bit floating-point (\texttt{FP32}) weights and activations to 8-bit integers (\texttt{INT8}) using an affine scaling factor and zero-point~\cite{jacob2018quantization, gholami2021survey}. Quantization reduces model storage by approximately $4\times$ and enables Single Instruction, Multiple Data (SIMD) integer acceleration on ARM Cortex-M4 cores via \texttt{CMSIS-NN}~\cite{lai2018cmsis}. However, mid-range microcontrollers such as the \texttt{STM32F411CEU6} (ARM Cortex-M4F) include a dedicated hardware Floating-Point Unit (FPU) that executes single-precision \texttt{FP32} arithmetic natively. For small Dense Autoencoders with only a few thousand parameters, the overhead of quantizing inputs, requantizing intermediate activations, and dequantizing outputs can narrow the performance gap between \texttt{INT8} and \texttt{FP32}, making direct bare-metal profiling essential.
+
+% ==============================================================================
+\chapter{Methodology and System Design}
+\label{chap:methodology}
+
+\chapter{Implementation}
+\label{chap:implementation}
+
+\chapter{Evaluation and Discussion}
+\label{chap:evaluation}
+
+\chapter{Conclusion and Future Work}
+\label{chap:conclusion}
 
 
 %   BACK MATTER  %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -342,6 +190,7 @@ To an admiring bog!
 
 \backmatter%
 	\addtoToC{Bibliography}
+    \nocite{*}
 	\bibliographystyle{IEEEtranS}
  \typeout{}
 	\bibliography{references}
